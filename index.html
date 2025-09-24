@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pharma CNS — Full Identification Quiz</title>
+  <meta name="description" content="Pharma CNS identification quiz — responsive, shuffled, shows correct answers, and stores history locally."/>
+  <style>
+    :root{
+      --bg:#071427; --panel:#0b1622; --card:#0f2430; --accent:#06b6d4; --muted:#9fb6c4; --text:#e6eef6;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; background: linear-gradient(180deg,#051122 0%, #071427 100%); color:var(--text); -webkit-font-smoothing:antialiased;}
+    .wrap{max-width:980px; margin:20px auto; padding:18px;}
+    header{display:flex; align-items:center; gap:14px; margin-bottom:14px}
+    header h1{font-size:20px; margin:0}
+    header p{margin:0; color:var(--muted); font-size:13px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:var(--radius); padding:16px; box-shadow: 0 10px 30px rgba(2,6,23,0.6);}
+
+    /* Pages */
+    .page{display:none}
+    .page.active{display:block}
+
+    /* Start page */
+    .start-hero{display:flex; flex-direction:column; gap:12px; align-items:center; text-align:center}
+    .start-hero .lead{color:var(--muted); max-width:720px}
+
+    /* Quiz */
+    .quiz-controls{display:flex; gap:8px; align-items:center; margin:12px 0}
+    .btn{
+      background:linear-gradient(180deg,var(--accent), #0aa9be);
+      color:#012; padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:800;
+      box-shadow: 0 8px 24px rgba(6,182,212,0.06);
+    }
+    .btn.secondary{background:transparent; color:var(--accent); border:1px solid rgba(6,182,212,0.12); box-shadow:none; font-weight:700}
+    .badge{background:rgba(255,255,255,0.03); padding:6px 10px; border-radius:999px; color:var(--muted); font-weight:700}
+
+    .questions{margin-top:10px; display:flex; flex-direction:column; gap:12px;}
+    .question{
+      display:flex; gap:12px; background:var(--card); border-radius:10px; padding:12px; align-items:flex-start;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+    .qnum{min-width:48px; min-height:48px; background:rgba(255,255,255,0.02); border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--accent); font-weight:900;}
+    .qbody{flex:1}
+    .qtext{font-weight:700; margin:0 0 8px; font-size:15px; color:var(--text)}
+    .meta{font-size:13px; color:var(--muted); margin-bottom:8px}
+    input.textanswer{
+      width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); background:transparent; color:var(--text); font-size:15px;
+    }
+
+    /* Sticky submit for mobile */
+    .submit-wrap{position:sticky; bottom:12px; margin-top:10px; display:flex; gap:8px; align-items:center}
+    .submit-wrap .btn{flex:1}
+
+    /* Results */
+    .score{font-size:18px; font-weight:900; color:var(--accent)}
+    .small{font-size:13px; color:var(--muted)}
+    table{width:100%; border-collapse:collapse; margin-top:10px; font-size:14px}
+    th,td{padding:8px; border-bottom:1px dashed rgba(255,255,255,0.03); text-align:left; vertical-align:top}
+    th{color:var(--muted); font-weight:700; font-size:13px}
+    .correct{color:#86efac; font-weight:800}
+    .wrong{color:#fca5a5; font-weight:800}
+    .detail-answer{font-size:13px; color:var(--muted)}
+
+    /* Responsive */
+    @media (max-width:820px){
+      .qnum{min-width:40px; min-height:40px; font-size:14px}
+      .qtext{font-size:14px}
+      input.textanswer{font-size:14px}
+    }
+    @media (max-width:520px){
+      .wrap{padding:12px}
+      .question{flex-direction:column}
+      .qnum{align-self:flex-start}
+      .submit-wrap{position:fixed; left:12px; right:12px; bottom:12px; z-index:999}
+      body{padding-bottom:80px}
+    }
+    footer{margin-top:18px; color:var(--muted); font-size:13px; text-align:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header style="margin-bottom:8px">
+      <div>
+        <h1>Pharma CNS — Identification Quiz</h1>
+        <p class="small">Identification | Type answers and Submit. Grading is case-insensitive and trims spaces. Questions shuffle each attempt.</p>
+      </div>
+    </header>
+
+    <!-- Page 0: Start -->
+    <div id="startPage" class="page active card">
+      <div class="start-hero">
+        <h2 style="margin:0">Ready to test your Pharma CNS knowledge?</h2>
+        <p class="lead">You will answer identification questions. Questions will be shuffled each attempt. Your attempts (score + date) will be stored locally in your browser.</p>
+        <div style="display:flex; gap:10px; margin-top:8px; width:100%; max-width:520px;">
+          <button id="startBtn" class="btn" style="flex:1">Start Quiz</button>
+          <button id="viewHistoryStart" class="btn secondary">View History</button>
+        </div>
+        <div style="margin-top:10px; color:var(--muted); font-size:13px">Works on laptop, tablet, and phone.</div>
+      </div>
+    </div>
+
+    <!-- Page 1: Quiz -->
+    <div id="quizPage" class="page card" aria-hidden="true" style="display:none">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+        <button id="backToStart" class="btn secondary">Back</button>
+        <div style="margin-left:8px" class="badge" id="qCountBadge">Questions: 0</div>
+        <div style="margin-left:auto" class="small" id="shuffleNote">Questions randomized each attempt</div>
+      </div>
+
+      <div id="questionsArea" class="questions"></div>
+
+      <div class="submit-wrap">
+        <button id="submitBtn" class="btn">Submit Quiz</button>
+        <button id="resetBtn" class="btn secondary" style="width:120px">Reset</button>
+      </div>
+    </div>
+
+    <!-- Page 2: Results -->
+    <div id="resultsPage" class="page card" aria-hidden="true" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+        <div>
+          <div class="score" id="scoreSummary"></div>
+          <div class="small" id="scoreNote"></div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="downloadCsvBtn" class="btn">Download CSV</button>
+          <button id="clearHistBtn" class="btn secondary">Clear History</button>
+          <button id="tryAgainBtn" class="btn secondary">Try Again</button>
+        </div>
+      </div>
+
+      <div>
+        <strong>Detailed Review</strong>
+        <div style="overflow:auto; margin-top:8px;">
+          <table id="reviewTable">
+            <thead><tr><th style="width:36px">#</th><th style="width:34%">Question</th><th>Your answer</th><th>Correct answer</th><th style="width:90px">Points</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <strong>Attempt History</strong>
+        <div style="overflow:auto; margin-top:8px">
+          <table id="historyTable">
+            <thead><tr><th>Date</th><th>Score</th><th>Max</th><th>Preview</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer>Saved locally in your browser. Use Download CSV to export your attempts.</footer>
+  </div>
+
+<script>
+/* ===== FULL QUIZ DATA (all questions, answers, points) ===== */
+/* This array comes from the dataset you provided. */
+const QUIZ_DATA = [
+{q: "medically approved use of these drugs is limited to the treatment of\nattention deficit/hyperactivity disorder (ADHD) in children, narcolepsy, obesity and the reversal of respiratory distress", a: "CNS Stimulants", p:1},
+{q: "stimulate the cerebral cortex of the brain", a: "Amphetamines", p:1},
+{q: "act on the brain stem to stimulate respiration", a: "Analeptics", p:1},
+{q: "act to some degree on the cerebral cortex & on the hypothalamus to suppress appetite", a: "Anorexiants", p:1},
+{q: "falling asleep during normal waking activities such as\ndriving a car or talking with someone", a: "NARCOLEPSY", p:1},
+{q: "a chronic neurological disorder caused by the brain’s inability to regulate sleep-wake cycles normally", a: "NARCOLEPSY", p:1},
+{q: "Meaning of ADHD", a: "Attention Deficit/Hyperactivity Disorder", p:1},
+{q: "might be caused by a disregulation of transmitters serotonin, norepinephrine & dopamine", a: "Attention Deficit/Hyperactivity Disorder", p:1},
+{q: "behaviors include inattentiveness, inability to concentrate, restlessness (fidgety), hyperactivity (excessive & purposeless activity), inability to complete tasks & impulsivity", a: "Attention Deficit/Hyperactivity Disorder", p:1},
+{q: "stimulates the release of the neurotransmitters norepinephrine and dopamine from the brain and sympathetic nervous system", a: "Amphetamines", p:1},
+{q: "excessive use may lead to psychosis", a: "Amphetamines", p:1},
+{q: "may cause euphoria, increase alertness, xerostomia (oral dryness), insomnia, restlessness, irritability and weight loss.", a: "Amphetamines", p:1},
+{q: "This CNS stimulant is used to increase attention span in children with ADHD and decreases hyperactivity.", a: "Methylphenidate", p:1},
+{q: "This drug is best taken 30 minutes to 1 hour before meals, usually before breakfast, and should be given in the morning or at least 6 hours before bedtime to prevent insomnia.", a: "Methylphenidate", p:1},
+{q: "This CNS stimulant may cause growth retardation; therefore, monitoring growth and development is essential during therapy.", a: "Methylphenidate", p:1},
+{q: "This amphetamine-like drug is used for narcolepsy, ADHD, and obesity. It may cause euphoria, confusion, anorexia, abdominal pain, weight loss, growth suppression, palpitations, tachycardia, hypertension, and erectile dysfunction.", a: "Dextroamphetamine sulfate", p:1},
+{q: "This CNS stimulant is used for narcolepsy, ADHD, shift work sleep disorder, and sleep apnea. Adverse effects include headache, dizziness, anxiety, anorexia, dry mouth, insomnia, rhinitis, and back pain.", a: "Modafinil", p:1},
+{q: "This drug is used for ADHD and may cause dizziness, restlessness, anxiety, anorexia, nausea, dry mouth, abdominal pain, and nasal congestion. It may cause sudden death in patients with structural cardiac abnormalities.", a: "Dexmethylphenidate HCl", p:1},
+{q: "This drug, a dopamine-3 receptor antagonist, is indicated for excessive daytime sleepiness associated with narcolepsy. It may cause headache, anxiety, nausea, infection, and musculoskeletal pain.", a: "Pitolisant", p:1},
+{q: "These CNS stimulants act mainly on the brainstem, spinal cord, and cerebral cortex. Their primary use is to stimulate respiration. Side effects include restlessness, tremors, palpitations, tachycardia, insomnia, GI irritation, and urinary frequency.", a: "Analeptics", p:1},
+{q: "These drugs act on the hypothalamic and limbic regions of the brain to suppress appetite. Long-term use may cause euphoria, restlessness, palpitations, tachycardia, erectile dysfunction, and hypertension. They are contraindicated in patients with hypertension, hyperthyroidism, glaucoma, within 14 days of MAOI therapy, and in children below 12 years old.", a: "Anorexiants", p:1},
+{q: "This drug is used for short-term (8–12 weeks) treatment of obesity. Side effects include dizziness, restlessness, headache, insomnia, dry mouth, and dysgeusia.", a: "Benzphetamine HCl", p:1},
+{q: "This combination drug is used for short-term management of obesity. Adverse effects include headache, dizziness, insomnia, vomiting, suicidal ideation, hypertension, and erectile dysfunction.", a: "Naltrexone HCl / Bupropion HCl", p:1},
+{q: "A methylxanthine used for neonatal apnea and mental alertness. Side effects include headache, insomnia, nausea, tachycardia, palpitations, and urinary frequency.", a: "Caffeine citrate", p:1},
+{q: "This drug is used for airway obstruction and bronchospasm prophylaxis. Side effects include headache, insomnia, vomiting, seizures, dysrhythmia, hypokalemia, hypercalcemia, and tachycardia.", a: "Theophylline", p:1},
+{q: "These drugs cause varying degrees of depression (reduction in functional activity) within the CNS. Their broad classifications include sedative-hypnotics, general & local anesthetics, analgesics, anticonvulsants, antipsychotics, and antidepressants.", a: "CNS Depressants", p:1},
+{q: "Broad Classifications of CNS Depressants", a: "Sedative-Hypnotics, General & Local Anesthetics, Analgesics, Anticonvulsants, Antipsychotics, Antidepressants", p:1},
+{q: "This class of CNS depressants is commonly ordered for the treatment of sleep disorders.", a: "Sedative-Hypnotics", p:1},
+{q: "The mildest form of CNS depression that diminishes physical and mental responses at lower dosages but does not affect consciousness.", a: "Sedation", p:1},
+{q: "Abrupt discontinuation of high-dose hypnotics can cause these withdrawal symptoms: trembling, muscle pain, hunger or loss of appetite, fatigue, sweating, irritability, depression, anxiety, nausea, vomiting, confusion, paranoia, seizures, and dilated pupils.", a: "Withdrawal symptoms from hypnotics", p:1},
+{q: "An increased dose of sedatives can cause this effect, which is a form of natural sleep.", a: "Hypnotic effect", p:1},
+{q: "This type of hypnotic is useful in achieving sleep and allows the client to awaken early in the morning without lingering side effects.", a: "Short-Acting Hypnotics", p:1},
+{q: "This type of hypnotic is useful for sustaining sleep, but the client may experience residual drowsiness or a “hangover” in the morning.", a: "Intermediate-Acting Hypnotics", p:1},
+{q: "These are one of the categories of sedative-hypnotics, known for their potential for dependence and tolerance, and are generally not used long-term.", a: "Barbiturates", p:1},
+{q: "These sedative-hypnotics are commonly prescribed for anxiety and insomnia; they enhance the effect of GABA and are safer than barbiturates.", a: "Benzodiazepines", p:1},
+{q: "This category of sedative-hypnotics is used for short-term treatment of insomnia, producing fewer side effects and less dependence than benzodiazepines.", a: "Nonbenzodiazepines", p:1},
+{q: "2 types of hypnotics", a: "Short-Acting Hypnotics, Intermediate Acting Hypnotics", p:1},
+{q: "Categories of sedative-hypnotics", a: "barbiturates, benzodiazepines, nonbenzodizepines", p:1},
+{q: "This short-acting barbiturate is used for sedation induction and insomnia, but its effectiveness is lost within 2 weeks. Side effects include confusion, drowsiness, constipation, withdrawal, sleep-related behaviors, nightmares, and suicidal ideation.", a: "Secobarbital Sodium", p:1},
+{q: "This intermediate-acting barbiturate is used for managing anxiety, sedation induction, and insomnia. It may cause ataxia, drowsiness, sleep-related disorders, agitation, hypotension, depression, and angioedema. It is no longer accepted for use in older adults or debilitated patients with insomnia.", a: "Butabarbital Sodium", p:1},
+{q: "This long-acting barbiturate is used for seizure control, sedation induction, and insomnia. Adverse effects include ataxia, depression, bradycardia, hypotension, dizziness, confusion, drowsiness, and impaired judgment. Respiratory depression must be monitored.", a: "Phenobarbital", p:1},
+{q: "This class of CNS depressants is also called minor tranquilizers or anxiolytics, commonly prescribed as antianxiety agents.", a: "Benzodiazepines", p:1},
+{q: "Examples of this drug class include flurazepam, estazolam, quazepam, diazepam, clonazepam, alprazolam, lorazepam, and temazepam.", a: "Benzodiazepines", p:1},
+{q: "Benzodiazepines are classified under which schedule of controlled substances?", a: "Schedule IV", p:1},
+{q: "These drugs can suppress stage 4 of NREM sleep, resulting in vivid dreams or nightmares, and can also delay REM sleep.", a: "Benzodiazepines", p:1},
+{q: "As hypnotics, benzodiazepines should not be used longer than how many weeks?", a: "3–4 weeks", p:1},
+{q: "This drug is a benzodiazepine antagonist used in cases of overdose.", a: "Flumazenil", p:1},
+{q: "This benzodiazepine is used for short-term treatment of insomnia.", a: "Flurazepam", p:1},
+{q: "This drug increases sleep duration and decreases nocturnal awakening due to its hypnotic effect from CNS depression.", a: "Flurazepam", p:1},
+{q: "This drug may be taken without regard to meals, but patients should be advised against smoking, alcohol use, and abrupt withdrawal.", a: "Flurazepam", p:1},
+{q: "Side effects of this benzodiazepine include drowsiness and ataxia (lack of balance and coordination).", a: "Flurazepam", p:1},
+{q: "After discontinuation of this hypnotic, the patient may experience disturbed sleeping patterns for 1–2 nights.", a: "Flurazepam", p:1},
+{q: "Symptoms of abrupt withdrawal from long-term use of this drug include restlessness, hand tremors, muscle cramps, vomiting, and diaphoresis.", a: "Flurazepam", p:1},
+{q: "The antidote for overdose of this benzodiazepine is ____.", a: "Flumazenil", p:1},
+{q: "This benzodiazepine is used for sedation induction and to reduce anxiety. It should not be used for more than 6 weeks. Side effects include tolerance, dizziness, drowsiness, anterograde amnesia, confusion, ataxia, edema, dependence, and withdrawal.", a: "Lorazepam", p:1},
+{q: "This benzodiazepine is used for the management of insomnia and should not be used longer than 7–10 weeks at a time to avoid tolerance. Avoid alcohol and smoking when taking this drug. Side effects include tolerance, drowsiness, ataxia, confusion, visual impairment, tachycardia, depression, and anterograde amnesia.", a: "Triazolam", p:1},
+{q: "This nonbenzodiazepine is used for ultrashort-term treatment of insomnia. Side effects include headache, dizziness, drowsiness, abdominal pain, and sleep-related disorders.", a: "Zaleplon", p:1},
+{q: "This opioid agonist is used for general anesthesia induction and sedation maintenance. It should be used cautiously in patients with head trauma or liver dysfunction. Side effects include dizziness, confusion, dysrhythmias, respiratory depression, hypotension or hypertension, and chest wall rigidity.", a: "Alfentanil", p:1},
+{q: "This opioid agonist is used for general anesthesia maintenance and for moderate to severe pain. Adverse effects include dizziness, pruritus, confusion, chest wall rigidity, bradycardia, and dysrhythmia.", a: "Remifentanil", p:1},
+{q: "This drug is a nonbenzodiazepine that differs in chemical structure from benzodiazepines and is used for short-term treatment of insomnia.", a: "Zolpidem (Ambien)", p:1},
+{q: "This sedative-hypnotic selectively targets melatonin receptors to regulate circadian rhythms and is the only major agent approved for treating chronic insomnia.", a: "Ramelteon", p:1},
+{q: "This drug is the newest category of sedative-hypnotics, acts as a melatonin agonist for sleep disorders, and is not classified as a controlled substance.", a: "Ramelteon", p:1},
+{q: "This nonbenzodiazepine sedative is used to promote adequate sleep and is best taken 30 minutes to 1 hour before bedtime.", a: "Zolpidem", p:1},
+{q: "This drug should not be taken long-term for insomnia management. Side effects include drowsiness, blurred vision, lethargy, headache, and palpitations.", a: "Zolpidem", p:1},
+{q: "Adverse effects of this sedative include leukopenia and granulocytopenia (low WBC count). Life-threatening effects include pulmonary edema and renal failure.", a: "Zolpidem", p:1},
+{q: "Patient teaching for this hypnotic includes avoiding driving, avoiding alcohol, taking small frequent feedings, and knowing that activated charcoal is the treatment for overdose.", a: "Zolpidem", p:1},
+{q: "When taking this drug, monitoring of which liver function tests (LFTs) is important?", a: "ALT and AST", p:1},
+{q: "This nonbenzodiazepine hypnotic is used for the treatment of insomnia.", a: "Eszopiclone (Lunesta)", p:1},
+{q: "This drug increases sleep duration and decreases nocturnal awakening due to its hypnotic effect from CNS depression.", a: "Eszopiclone (Lunesta)", p:1},
+{q: "This sedative-hypnotic should be administered immediately before bedtime, and patients must allow at least 8 hours for sleep before daily activity.", a: "Eszopiclone (Lunesta)", p:1},
+{q: "This insomnia drug should not be taken with or immediately following a high-fat or heavy meal. Patients should also avoid alcohol.", a: "Eszopiclone (Lunesta)", p:1},
+{q: "Side effects of this sedative include unpleasant taste and headache. Patients should report worsening insomnia that persists beyond 7–10 days, as well as abnormal thoughts, behavior changes, memory loss, or anxiety.", a: "Eszopiclone (Lunesta)", p:1},
+{q: "Drugs used to prevent pain during surgery and other medical procedures.", a: "ANESTHETICS", p:1},
+{q: "This type of anesthetic depresses the CNS, alleviates pain, and causes loss of consciousness.", a: "General Anesthetic", p:1},
+{q: "This approach uses a combination of hypnotics, narcotics, short-acting barbiturates, inhaled gas, and muscle relaxants to reduce adverse effects.", a: "Balanced Anesthesia", p:1},
+{q: "Known as “laughing gas,” this was the first anesthetic discovered in 1800.", a: "Nitrous Oxide", p:1},
+{q: "This type of anesthesia is administered as gases or volatile liquids to maintain general anesthesia.", a: "Inhalation Anesthetics", p:1},
+{q: "Given intravenously, these anesthetics are used for induction, have rapid onset, and short duration.", a: "Intravenous Anesthetics", p:1},
+{q: "Give two examples of intravenous anesthetics.", a: "Droperidol (Innovar), Ketamine hydrochloride (Ketalar)", p:1},
+{q: "This type of anesthetic blocks pain at the local site but allows consciousness to be maintained.", a: "Local Anesthetic", p:1},
+{q: "A short-acting local anesthetic lasting ½ to 1 hour.", a: "Procaine hydrochloride (Novocain)", p:1},
+{q: "A moderate-acting local anesthetic lasting 1 to 3 hours.", a: "Lidocaine hydrochloride (Xylocaine)", p:1},
+{q: "A long-acting local anesthetic lasting 3 to 10 hours.", a: "Etidocaine (Duranest)", p:1},
+{q: "This category of anesthetics is applied directly to mucous membranes, skin surfaces, or burns to decrease sensitivity of nerve endings.", a: "Topical Anesthetics", p:1},
+{q: "Give 2 examples of topical anesthetics.", a: "Xylocaine Gel, Lidoderm, Lidocaine", p:1},
+{q: "Local anesthetic injected into the subarachnoid space at L3–L4.", a: "Spinal Anesthesia", p:1},
+{q: "A block where the anesthetic penetrates the subarachnoid membrane.", a: "Spinal Block", p:1},
+{q: "A block where the anesthetic is placed in the outer covering of the spinal cord (dura mater).", a: "Epidural Block", p:1},
+{q: "A type of epidural block where anesthetic is administered into the sacral hiatus.", a: "Caudal Block", p:1},
+{q: "A block at the lower end of the spinal column used to anesthetize the perineal area.", a: "Saddle Block", p:1},
+{q: "In which stage of anesthesia does loss of consciousness occur but hallucinations may be present?", a: "Stage 1 – Analgesia (Induction Stage)", p:1},
+{q: "Which stage is characterized by confusion, excitement, and delirium, but lasts only a short induction time?", a: "Stage 2 – Excitement/Delirium", p:1},
+{q: "During which stage are surgical procedures performed?", a: "Stage 3 – Surgical Anesthesia", p:1},
+{q: "What stage is considered toxic, where respiration and circulation are lost?", a: "Stage 4 – Medullary Paralysis", p:1},
+{q: "This inhalation anesthetic is contraindicated in obstetrics and may decrease blood pressure.", a: "Halothane", p:1},
+{q: "A commonly used inhalation anesthetic with smooth induction, rapid recovery, and minimal cardiovascular effect. Should not be used during labor.", a: "Isoflurane", p:1},
+{q: "An inhalation anesthetic used for both induction and maintenance during surgery, may be combined with nitrous oxide.", a: "Sevoflurane", p:1},
+{q: "A volatile inhalation anesthetic that causes rapid recovery but may lead to hypotension and respiratory depression.", a: "Desflurane", p:1},
+{q: "Known as “laughing gas,” this inhalation anesthetic has low potency, must be mixed with oxygen, and allows rapid recovery.", a: "Nitrous Oxide", p:1},
+{q: "Which IV anesthetic is used for induction but has no analgesic effect?", a: "Diazepam", p:1},
+{q: "This benzodiazepine is used for anesthesia induction and endoscopic procedures but should be avoided in cardiopulmonary disorders.", a: "Midazolam", p:1},
+{q: "An opioid used with general anesthesia, also as a pre-anesthetic and in diagnostic procedures; may cause hypotension and respiratory depression.", a: "Fentanyl", p:1},
+{q: "An IV anesthetic that increases salivation, BP, and HR but should be avoided in patients with psychiatric disorders.", a: "Ketamine", p:1},
+{q: "A short-acting IV anesthetic that may cause hypotension, respiratory depression, and injection site pain.", a: "Propofol", p:1},
+{q: "A benzodiazepine used as a sedative, hypnotic, and anticonvulsant, commonly for anesthesia induction, endoscopic procedures, and acute repetitive seizures.", a: "Midazolam", p:1},
+{q: "This drug promotes muscle relaxation, prevents convulsions, and produces conscious sedation.", a: "Midazolam", p:1},
+{q: "Patients taking this drug should avoid alcohol, grapefruit juice, and driving due to drowsiness and confusion as side effects.", a: "Midazolam", p:1},
+{q: "Prolonged use of this sedative-hypnotic may lead to dependence; it should not be used on a long-term basis.", a: "Midazolam", p:1},
+{q: "A short-acting anesthetic with onset of 6–12 minutes, used for infiltration, caudal, and epidural anesthesia.", a: "Chloroprocaine HCl", p:1},
+{q: "A moderate-acting anesthetic used for nerve block, infiltration, and spinal anesthesia; also useful in treating cardiac dysrhythmias.", a: "Lidocaine HCl", p:1},
+{q: "A moderate-acting anesthetic used for peripheral nerve block, infiltration, caudal, and epidural anesthesia.", a: "Prilocaine HCl", p:1},
+{q: "A long-acting anesthetic (3–10 hr) used for peripheral nerve block, infiltration, caudal, and epidural anesthesia.", a: "Bupivacaine HCl", p:1},
+{q: "A long-acting topical anesthetic only.", a: "Dibucaine HCl", p:1},
+{q: "A long-acting anesthetic used for spinal anesthesia (high & low saddle), also applied locally to the eye (cornea), nose & throat (bronchoscopy), and skin for pruritus.", a: "Tetracaine HCl", p:1},
+{q: "These CNS depressant drugs stabilize nerve cell membranes and suppress abnormal electrical impulses in the cerebral cortex to control seizures.", a: "Anticonvulsants / Antiseizure / Antiepileptic Drugs", p:1},
+{q: "A seizure disorder due to abnormal electrical discharges from cerebral neurons, often involving loss of consciousness and convulsions.", a: "Epilepsy", p:1},
+{q: "Give three possible causes of epilepsy.", a: "Fever, head trauma, hypoglycemia", p:1},
+{q: "This anticonvulsant is used for the prevention of seizures.", a: "Phenytoin", p:1},
+{q: "This drug causes gingival hypertrophy, so patients are advised to massage gums and practice good oral hygiene.", a: "Phenytoin", p:1},
+{q: "This drug may turn urine pink, red, or reddish-brown.", a: "Phenytoin", p:1},
+{q: "IV administration of this drug requires a normal saline flush before and after to prevent precipitation.", a: "Phenytoin", p:1},
+{q: "Abrupt discontinuation of this drug may lead to rebound seizures, so tapering is required.", a: "Phenytoin", p:1},
+{q: "This anticonvulsant is also used for bipolar disorder I, but can cause Stevens-Johnson Syndrome.", a: "Lamotrigine (Lamictal)", p:1},
+{q: "This drug requires CBC monitoring due to risk of myelosuppression; urine may turn pink to brown.", a: "Carbamazepine (Tegretol)", p:1},
+{q: "This anticonvulsant may cause kidney stones, so patients are advised to increase fluid intake.", a: "Topiramate (Topamax)", p:1},
+{q: "This barbiturate is used for tonic-clonic, myoclonic, and partial seizures, but also for status epilepticus.", a: "Phenobarbital", p:1},
+{q: "This benzodiazepine is effective for absence and myoclonic seizures, but may cause dependence, depression, and respiratory depression.", a: "Clonazepam", p:1},
+{q: "Drug of choice for status epilepticus; also used in alcohol withdrawal and muscle spasms.", a: "Diazepam", p:1},
+{q: "This benzodiazepine is used for status epilepticus, anxiety, insomnia, and sedation induction, but may cause memory impairment.", a: "Lorazepam", p:1},
+{q: "This anticonvulsant is for partial seizures, but may cause rhinitis, infection, dizziness, and visual impairment.", a: "Oxcarbazepine", p:1},
+{q: "This drug is specifically indicated for absence seizures, but may cause headache, nightmares, and nausea/vomiting.", a: "Ethosuximide", p:1},
+{q: "This broad-spectrum anticonvulsant is also used for migraine prophylaxis and bipolar disorder.", a: "Valproic Acid", p:1},
+{q: "This drug treats absence seizures and altitude sickness, but patients should maintain hydration to prevent renal impairment and crystalluria.", a: "Acetazolamide", p:1},
+{q: "This drug for partial seizures may cause euphoria, diarrhea, and infection.", a: "Tiagabine", p:1},
+{q: "This drug may cause nystagmus and irritability, and is also indicated for Lennox-Gastaut syndrome and migraine prophylaxis.", a: "Topiramate", p:1},
+{q: "This drug is used for neuropathic pain, fibromyalgia, and partial seizures, but may cause peripheral edema and xerostomia.", a: "Pregabalin", p:1},
+{q: "This anticonvulsant is indicated for Lennox-Gastaut syndrome and partial seizures, but may cause anxiety, paresthesia, and dyspepsia.", a: "Felbamate", p:1}
+];
+/* ===== end QUIZ_DATA ===== */
+
+/* ===== Utilities ===== */
+function normalizeText(s){
+  if(s === null || s === undefined) return '';
+  return String(s).trim().replace(/\s+/g,' ').toLowerCase();
+}
+
+/* Flexible matching:
+ - If expected contains separators (comma, '/', ';', ' and ', '&'), split into tokens and require that each token appears in student's answer (order-independent).
+ - Otherwise compare normalized equality.
+*/
+function isMatch(expected, given){
+  const e = String(expected || "");
+  const g = String(given || "");
+  const ne = normalizeText(e);
+  const ng = normalizeText(g);
+  if(/[,\;\/]| and | & /i.test(e)){
+    const tokens = e.split(/[,;\/]| and | & /i).map(t=>normalizeText(t)).filter(Boolean);
+    return tokens.every(tok => tok.length===0 ? true : ng.includes(tok));
+  } else {
+    return ne === ng;
+  }
+}
+
+/* Fisher-Yates shuffle */
+function shuffleArray(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ===== App state & DOM refs ===== */
+let shuffledQuiz = [];
+const LS_KEY = 'pharma_cns_full_history_v1';
+
+const startPage = document.getElementById('startPage');
+const quizPage = document.getElementById('quizPage');
+const resultsPage = document.getElementById('resultsPage');
+
+const startBtn = document.getElementById('startBtn');
+const viewHistoryStart = document.getElementById('viewHistoryStart');
+const backToStart = document.getElementById('backToStart');
+
+const questionsArea = document.getElementById('questionsArea');
+const qCountBadge = document.getElementById('qCountBadge');
+const submitBtn = document.getElementById('submitBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+const scoreSummary = document.getElementById('scoreSummary');
+const scoreNote = document.getElementById('scoreNote');
+const reviewTableBody = document.querySelector('#reviewTable tbody');
+const historyTableBody = document.querySelector('#historyTable tbody');
+
+const downloadCsvBtn = document.getElementById('downloadCsvBtn');
+const clearHistBtn = document.getElementById('clearHistBtn');
+const tryAgainBtn = document.getElementById('tryAgainBtn');
+
+/* ===== Render / Flow functions ===== */
+function showPage(pageId){
+  startPage.style.display = 'none';
+  quizPage.style.display = 'none';
+  resultsPage.style.display = 'none';
+  document.getElementById(pageId).style.display = 'block';
+}
+
+function startQuiz(){
+  shuffledQuiz = shuffleArray(QUIZ_DATA).map((it, idx) => ({...it, origIndex: idx}));
+  renderQuestions();
+  qCountBadge.textContent = `Questions: ${shuffledQuiz.length}`;
+  showPage('quizPage');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function renderQuestions(){
+  questionsArea.innerHTML = '';
+  shuffledQuiz.forEach((item, i) => {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'question';
+    wrapper.dataset.qindex = i;
+    wrapper.innerHTML = `
+      <div class="qnum">Q${i+1}</div>
+      <div class="qbody">
+        <div class="qtext">${escapeHtml(item.q)}</div>
+        <div class="meta">Points: ${item.p}</div>
+        <input type="text" id="ans_${i}" class="textanswer" placeholder="Type your identification answer" autocomplete="off" />
+      </div>
+    `;
+    questionsArea.appendChild(wrapper);
+  });
+}
+
+/* simple escape */
+function escapeHtml(str){
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ===== Submission & grading ===== */
+function submitQuiz(){
+  const perQuestion = [];
+  let totalEarned = 0, totalPossible = 0;
+  let anyEmpty = false;
+
+  shuffledQuiz.forEach((item, i) => {
+    const input = document.getElementById(`ans_${i}`);
+    const given = input ? input.value : '';
+    if(String(given).trim() === '') anyEmpty = true;
+    const ok = isMatch(item.a, given);
+    const earned = ok ? Number(item.p || 0) : 0;
+    totalEarned += earned;
+    totalPossible += Number(item.p || 0);
+    perQuestion.push({
+      qnum: i+1,
+      question: item.q,
+      expected: item.a,
+      given: given,
+      points: item.p,
+      earned,
+      correct: ok
+    });
+  });
+
+  if(anyEmpty){
+    if(!confirm('Some answers are blank. Submit anyway?')) return;
+  }
+
+  const attempt = {
+    id: 'a_'+Date.now(),
+    date: new Date().toISOString(),
+    score: totalEarned,
+    max: totalPossible,
+    details: perQuestion
+  };
+
+  saveAttempt(attempt);
+  showResults(attempt);
+}
+
+/* ===== History storage ===== */
+function getHistory(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e){ console.error(e); return []; }
+}
+function saveAttempt(attempt){
+  const hist = getHistory();
+  hist.unshift(attempt);
+  localStorage.setItem(LS_KEY, JSON.stringify(hist.slice(0,500)));
+  refreshHistoryUI();
+}
+function clearHistory(){
+  if(!confirm('Clear all saved attempts? This cannot be undone.')) return;
+  localStorage.removeItem(LS_KEY);
+  refreshHistoryUI();
+}
+
+/* ===== Results & History UI ===== */
+function showResults(attempt){
+  showPage('resultsPage');
+  scoreSummary.textContent = `You scored ${attempt.score} / ${attempt.max} points`;
+  scoreNote.textContent = `Submitted: ${new Date(attempt.date).toLocaleString()}. Questions were shuffled this attempt.`;
+
+  // review table
+  reviewTableBody.innerHTML = '';
+  attempt.details.forEach(d => {
+    const tr = document.createElement('tr');
+    const givenHtml = d.given ? escapeHtml(d.given) : '<span class="detail-answer" style="color:var(--muted)">(blank)</span>';
+    const expectedHtml = escapeHtml(d.expected);
+    const correctness = d.correct ? `<span class="correct">✓</span>` : `<span class="wrong">✗</span>`;
+    tr.innerHTML = `<td style="width:34px">${d.qnum}</td>
+                    <td style="max-width:34%">${escapeHtml(d.question)}</td>
+                    <td>${givenHtml}</td>
+                    <td>${expectedHtml}</td>
+                    <td style="width:90px">${correctness} ${d.earned}/${d.points}</td>`;
+    reviewTableBody.appendChild(tr);
+  });
+
+  refreshHistoryUI();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function refreshHistoryUI(){
+  const hist = getHistory();
+  historyTableBody.innerHTML = '';
+  hist.forEach(attempt => {
+    const tr = document.createElement('tr');
+    const dateStr = new Date(attempt.date).toLocaleString();
+    const preview = attempt.details.map(d => d.correct ? '✓' : '✗').join(' ');
+    tr.innerHTML = `<td>${dateStr}</td><td>${attempt.score}</td><td>${attempt.max}</td><td class="small">${escapeHtml(preview)}</td>`;
+    historyTableBody.appendChild(tr);
+  });
+}
+
+/* ===== CSV download ===== */
+function downloadHistoryCsv(){
+  const hist = getHistory();
+  if(!hist || hist.length===0){ alert('No history to download.'); return; }
+  const rows = [['date','score','max','details_json']];
+  hist.forEach(attempt => {
+    rows.push([attempt.date, attempt.score, attempt.max, JSON.stringify(attempt.details)]);
+  });
+  const csv = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pharma_cns_quiz_history.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ===== Reset answers ===== */
+function resetAnswers(){
+  if(!confirm('Clear all typed answers on this quiz?')) return;
+  shuffledQuiz.forEach((_, i) => {
+    const el = document.getElementById(`ans_${i}`);
+    if(el) el.value = '';
+  });
+}
+
+/* ===== Event wiring ===== */
+startBtn.addEventListener('click', startQuiz);
+viewHistoryStart.addEventListener('click', ()=> { refreshHistoryUI(); showPage('resultsPage'); });
+backToStart.addEventListener('click', ()=> { showPage('startPage'); });
+submitBtn.addEventListener('click', submitQuiz);
+resetBtn.addEventListener('click', resetAnswers);
+downloadCsvBtn.addEventListener('click', downloadHistoryCsv);
+clearHistBtn.addEventListener('click', clearHistory);
+tryAgainBtn.addEventListener('click', ()=> startQuiz());
+
+/* ===== Initialize ===== */
+(function init(){
+  refreshHistoryUI();
+  // show start page already visible
+})();
+</script>
+</body>
+</html>
